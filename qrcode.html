@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SquircleQR Studio — Custom QR Code Generator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-base: #09090b;
+      --glass-bg: rgba(24, 24, 27, 0.72);
+      --glass-border: rgba(255, 255, 255, 0.08);
+      --accent: #6366f1;
+    }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-base);
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(99, 102, 241, 0.12), transparent 38%),
+        radial-gradient(circle at 85% 80%, rgba(168, 85, 247, 0.10), transparent 42%);
+      color: #f4f4f5;
+      min-height: 100vh;
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .glass-card {
+      background: var(--glass-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 12px 36px -10px rgba(0, 0, 0, 0.6);
+    }
+    .checkerboard {
+      background-color: #18181b;
+      background-image:
+        linear-gradient(45deg, #27272a 25%, transparent 25%),
+        linear-gradient(-45deg, #27272a 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #27272a 75%),
+        linear-gradient(-45deg, transparent 75%, #27272a 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(255, 255, 255, 0.12);
+      height: 6px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #818cf8;
+      border: 2px solid #ffffff;
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+    input[type="color"] {
+      -webkit-appearance: none;
+      border: none;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      cursor: pointer;
+      background: transparent;
+      padding: 0;
+    }
+    input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+    input[type="color"]::-webkit-color-swatch {
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 10px;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+
+  <!-- Top Header -->
+  <header class="border-b border-white/10 bg-zinc-950/80 backdrop-blur-xl sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/25">
+          <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <rect x="3" y="3" width="7" height="7" rx="2.2"/>
+            <rect x="14" y="3" width="7" height="7" rx="2.2"/>
+            <rect x="3" y="14" width="7" height="7" rx="2.2"/>
+            <path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 19h2v2h-2zM19 14h2v2h-2z" fill="currentColor" stroke="none"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-semibold tracking-tight text-white flex items-center gap-2">
+            SquircleQR Studio
+            <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">Vector + 4K</span>
+          </h1>
+          <p class="text-xs text-zinc-400 hidden sm:block">Custom Geometry QR Code Designer</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="savePresetBtn" class="text-xs font-medium px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 transition">
+          Save Style
+        </button>
+        <button id="resetBtn" class="text-xs font-medium px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-400 hover:text-white transition">
+          Reset
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Sticky Mini Preview Bar -->
+    <div class="lg:hidden border-t border-white/10 bg-zinc-900/95 px-4 py-2 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-lg checkerboard p-1 flex items-center justify-center overflow-hidden border border-white/10">
+          <img id="mobileMiniPreview" alt="Mini QR" class="w-full h-full object-contain" />
+        </div>
+        <div>
+          <div id="mobileScanBadge" class="text-xs font-medium text-emerald-400">Scannable • High Contrast</div>
+          <div id="mobileMatrixInfo" class="text-[11px] text-zinc-400 mono">25 × 25 • EC: M</div>
+        </div>
+      </div>
+      <button onclick="downloadPNG()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition">
+        Download PNG
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left Column: 4-Step Controls -->
+      <div class="lg:col-span-7 space-y-6">
+
+        <!-- STEP 1: CONTENT -->
+        <section class="glass-card rounded-2xl p-5 sm:p-6">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 text-xs font-bold flex items-center justify-center">1</span>
+              <h2 class="text-base font-semibold text-white">Content & Payload</h2>
+            </div>
+            <span id="charCount" class="text-xs text-zinc-400 mono">19 chars</span>
+          </div>
+
+          <!-- Content Tabs -->
+          <div class="grid grid-cols-4 gap-1.5 p-1 rounded-xl bg-zinc-950/70 border border-white/5 mb-4" id="contentTabs">
+            <button data-tab="url" class="tab-btn active py-2 px-2 rounded-lg text-xs font-medium bg-indigo-600 text-white transition">URL / Text</button>
+            <button data-tab="wifi" class="tab-btn py-2 px-2 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition">Wi-Fi</button>
+            <button data-tab="vcard" class="tab-btn py-2 px-2 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition">Contact</button>
+            <button data-tab="email" class="tab-btn py-2 px-2 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition">Email</button>
+          </div>
+
+          <!-- Tab: URL / Text -->
+          <div id="panel-url" class="tab-panel space-y-3">
+            <label class="block text-xs font-medium text-zinc-300">Website URL or Plain Text</label>
+            <textarea id="inputUrl" rows="2" placeholder="https://example.com" class="w-full rounded-xl bg-zinc-950/80 border border-white/10 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 px-3.5 py-2.5 text-sm text-white outline-none transition">https://example.com</textarea>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button type="button" onclick="setQuickSample('https://github.com/')" class="text-[11px] px-2.5 py-1 rounded-md bg-white/5 hover:bg-white/10 text-zinc-300 border border-white/10 transition">GitHub</button>
+              <button type="button" onclick="setQuickSample('https://www.linkedin.com/')" class="text-[11px] px-2.5 py-1 rounded-md bg-white/5 hover:bg-white/10 text-zinc-300 border border-white/10 transition">LinkedIn</button>
+              <button type="button" onclick="setQuickSample('Hello from SquircleQR Studio!')" class="text-[11px] px-2.5 py-1 rounded-md bg-white/5 hover:bg-white/10 text-zinc-300 border border-white/10 transition">Plain Text</button>
+            </div>
+          </div>
+
+          <!-- Tab: Wi-Fi -->
+          <div id="panel-wifi" class="tab-panel hidden space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-zinc-300 mb-1">Network Name (SSID)</label>
+                <input id="wifiSsid" type="text" placeholder="MyHomeWiFi" class="w-full rounded-xl bg-zinc-950/80 border border-white/10 focus:border-indigo-500 px-3.5 py-2 text-sm text-white outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-zinc-300 mb-1">Password</label>
+                <input id="wifiPass" type="text" placeholder="••••••••" class="w-full rounded-xl bg-zinc-950/80 border border-white/10 focus:border-indigo-500 px-3.5 py-2 text-sm text-white outline-none" />
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <div class="flex items-center gap-2">
+                <label class="text-xs text-zinc-400">Security:</label>
+                <select id="wifiType" class="rounded-lg bg-zinc-950 border border-white/10 px-2.5 py-1.5 text-xs text-white outline-none">
+                  <option value="WPA">WPA / WPA2 / WPA3</option>
+                  <option value="WEP">WEP</option>
+                  <option value="nopass">None (Open)</option>
+                </select>
+              </div>
+              <label class="inline-flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+                <input id="wifiHidden" type="checkbox" class="rounded bg-zinc-900 border-white/20 text-indigo-500 focus:ring-0" />
+                Hidden network
+              </label>
+            </div>
+          </div>
+
+          <!-- Tab: Contact (vCard) -->
+          <div id="panel-vcard" class="tab-panel hidden space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-zinc-300 mb-1">Full Name</label>
+                <input id="vcName" type="text" placeholder="Chakradhar Kaldi" class="w-full rounded-xl bg-zinc-950/80 border border-white/10 focus:border-indigo-500 px-3.5 py-2 text-sm text-white outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-zinc-300 mb-1">Phone</label>
+                <input id="vcPhone" type="tel" placeholder="+91 98765 43210" class="w-full rounded-xl bg-zinc-950/80 border border-white/10 focus:border-indigo-500 px-3.5 py-2 text-sm text-white outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-zinc-300 mb-1">Email</label>
+                <input id="vcEmail" type="email" placeholder="name@example.com" class="w-full rounded-xl bg-zinc-950/80 border border-white/10 focus:border-indigo-500 px-3.5 py-2 text-sm text-white outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-zinc-300 mb-1">Organization / Role</label>
+                <input id="vcOrg" type="text" placeholder="UI/UX & Software Engineer" class="w-full rounded-xl bg-zinc-950/80 border border-white/10 focus:border-indigo-500 px-3.5 py-2 text-sm text-white outline-none" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-zinc-300 mb-1">Website / Portfolio</label>
+              <input id="vcUrl" type="url" placeholder="https://portfolio.example.com" class="w-full rounded-xl bg-zinc-950/80 border border-white/10 focus:border-indigo-500 px-3.5 py-2 text-sm text-white outline-none" />
+            </div>
+          </div>
+
+          <!-- Tab: Email -->
+          <div id="panel-email" class="tab-panel hidden space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-zinc-300 mb-1">To (Email Address)</label>
+                <input id="emTo" type="email" placeholder="hello@example.com" class="w-full rounded-xl bg-zinc-950/80 border border-white/10 focus:border-indigo-500 px-3.5 py-2 text-sm text-white outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-zinc-300 mb-1">Subject</label>
+                <input id="emSub" type="text" placeholder="Project Inquiry" class="w-full rounded-xl bg-zinc-950/80 border border-white/10 focus:border-indigo-500 px-3.5 py-2 text-sm text-white outline-none" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-zinc-300 mb-1">Message</label>
+              <textarea id="emBody" rows="2" placeholder="Hi, I scanned your QR code..." class="w-full rounded-xl bg-zinc-950/80 border border-white/10 focus:border-indigo-500 px-3.5 py-2 text-sm text-white outline-none"></textarea>
+            </div>
+          </div>
+        </section>
+
+        <!-- STEP 2: STYLE & GEOMETRY -->
+        <section class="glass-card rounded-2xl p-5 sm:p-6 space-y-5">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 text-xs font-bold flex items-center justify-center">2</span>
+              <h2 class="text-base font-semibold text-white">Style & Geometry</h2>
+            </div>
+            <span id="activePresetLabel" class="text-xs text-indigo-300 font-medium">Reference Squircle</span>
+          </div>
+
+          <!-- Presets -->
+          <div>
+            <label class="block text-xs font-medium text-zinc-400 mb-2">Quick Geometry Presets</label>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2" id="presetButtons">
+              <button data-preset="squircle" class="preset-btn px-3 py-2 rounded-xl text-xs font-medium bg-indigo-600/25 border border-indigo-500 text-indigo-200 transition">Squircle</button>
+              <button data-preset="classic" class="preset-btn px-3 py-2 rounded-xl text-xs font-medium bg-zinc-950/70 border border-white/10 text-zinc-300 hover:border-white/25 transition">Classic</button>
+              <button data-preset="dots" class="preset-btn px-3 py-2 rounded-xl text-xs font-medium bg-zinc-950/70 border border-white/10 text-zinc-300 hover:border-white/25 transition">Dots</button>
+              <button data-preset="fluid" class="preset-btn px-3 py-2 rounded-xl text-xs font-medium bg-zinc-950/70 border border-white/10 text-zinc-300 hover:border-white/25 transition">Fluid</button>
+              <button data-preset="diamond" class="preset-btn px-3 py-2 rounded-xl text-xs font-medium bg-zinc-950/70 border border-white/10 text-zinc-300 hover:border-white/25 transition">Diamond</button>
+            </div>
+          </div>
+
+          <!-- Individual Shape Selectors -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-zinc-300 mb-1.5">Module Shape</label>
+              <select id="moduleShape" class="w-full rounded-xl bg-zinc-950 border border-white/10 px-3 py-2 text-xs text-white outline-none focus:border-indigo-500">
+                <option value="squircle">Squircle (Reference)</option>
+                <option value="square">Sharp Square</option>
+                <option value="dots">Circular Dots</option>
+                <option value="fluid">Fluid Connected</option>
+                <option value="diamond">Diamond</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-zinc-300 mb-1.5">Corner Frame</label>
+              <select id="cornerFrame" class="w-full rounded-xl bg-zinc-950 border border-white/10 px-3 py-2 text-xs text-white outline-none focus:border-indigo-500">
+                <option value="squircle">Squircle Ring</option>
+                <option value="square">Sharp Square</option>
+                <option value="circle">Circle Ring</option>
+                <option value="leaf">Leaf</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-zinc-300 mb-1.5">Corner Eye</label>
+              <select id="cornerEye" class="w-full rounded-xl bg-zinc-950 border border-white/10 px-3 py-2 text-xs text-white outline-none focus:border-indigo-500">
+                <option value="squircle">Squircle</option>
+                <option value="square">Sharp Square</option>
+                <option value="circle">Circle</option>
+                <option value="diamond">Diamond</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Sliders -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-zinc-300">Module Roundness</span>
+                <span id="roundnessVal" class="mono text-indigo-300">32%</span>
+              </div>
+              <input id="moduleRoundness" type="range" min="0" max="50" value="32" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-zinc-300">Module Spacing</span>
+                <span id="spacingVal" class="mono text-indigo-300">6%</span>
+              </div>
+              <input id="moduleSpacing" type="range" min="0" max="35" value="6" class="w-full" />
+            </div>
+          </div>
+        </section>
+
+        <!-- STEP 3: COLORS & GRADIENT -->
+        <section class="glass-card rounded-2xl p-5 sm:p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 text-xs font-bold flex items-center justify-center">3</span>
+              <h2 class="text-base font-semibold text-white">Colors & Gradient</h2>
+            </div>
+            <label class="inline-flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+              <input id="enableGradient" type="checkbox" checked class="rounded bg-zinc-900 border-white/20 text-indigo-500 focus:ring-0" />
+              Enable Gradient
+            </label>
+          </div>
+
+          <!-- Quick Palettes -->
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs text-zinc-400 mr-1">Palettes:</span>
+            <button type="button" onclick="applyPalette('#18181b', '#4338ca', '#ffffff')" class="w-6 h-6 rounded-full border border-white/20 shadow-sm" style="background: linear-gradient(135deg, #18181b, #4338ca);" title="Indigo Ink"></button>
+            <button type="button" onclick="applyPalette('#0f172a', '#0284c7', '#f8fafc')" class="w-6 h-6 rounded-full border border-white/20 shadow-sm" style="background: linear-gradient(135deg, #0f172a, #0284c7);" title="Ocean Slate"></button>
+            <button type="button" onclick="applyPalette('#064e3b', '#059669', '#ffffff')" class="w-6 h-6 rounded-full border border-white/20 shadow-sm" style="background: linear-gradient(135deg, #064e3b, #059669);" title="Emerald"></button>
+            <button type="button" onclick="applyPalette('#7c2d12', '#e11d48', '#fffbeb')" class="w-6 h-6 rounded-full border border-white/20 shadow-sm" style="background: linear-gradient(135deg, #7c2d12, #e11d48);" title="Crimson Amber"></button>
+            <button type="button" onclick="applyPalette('#111827', '#111827', '#ffffff')" class="w-6 h-6 rounded-full border border-white/20 shadow-sm bg-zinc-900" title="Pure Monochrome"></button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
+            <!-- Foreground -->
+            <div class="p-3 rounded-xl bg-zinc-950/60 border border-white/5 flex items-center justify-between">
+              <div>
+                <div class="text-xs font-medium text-zinc-200">Foreground</div>
+                <div id="fgHex" class="text-[11px] mono text-zinc-400">#18181B</div>
+              </div>
+              <input id="fgColor" type="color" value="#18181b" />
+            </div>
+
+            <!-- Gradient End -->
+            <div id="gradEndBox" class="p-3 rounded-xl bg-zinc-950/60 border border-white/5 flex items-center justify-between">
+              <div>
+                <div class="text-xs font-medium text-zinc-200">Gradient End</div>
+                <div id="gradHex" class="text-[11px] mono text-zinc-400">#4338CA</div>
+              </div>
+              <input id="gradColor" type="color" value="#4338ca" />
+            </div>
+
+            <!-- Background -->
+            <div class="p-3 rounded-xl bg-zinc-950/60 border border-white/5 flex items-center justify-between">
+              <div>
+                <div class="text-xs font-medium text-zinc-200">Background</div>
+                <label class="inline-flex items-center gap-1.5 text-[11px] text-zinc-400 mt-0.5 cursor-pointer">
+                  <input id="bgTransparent" type="checkbox" class="rounded bg-zinc-900 border-white/20 text-indigo-500" />
+                  Transparent
+                </label>
+              </div>
+              <input id="bgColor" type="color" value="#ffffff" />
+            </div>
+          </div>
+
+          <!-- Gradient Angle -->
+          <div id="gradAngleBox">
+            <div class="flex justify-between text-xs mb-1.5">
+              <span class="text-zinc-300">Gradient Angle</span>
+              <span id="angleVal" class="mono text-indigo-300">135°</span>
+            </div>
+            <input id="gradAngle" type="range" min="0" max="360" value="135" class="w-full" />
+          </div>
+        </section>
+
+        <!-- STEP 4: LOGO & TECHNICAL OPTIONS -->
+        <section class="glass-card rounded-2xl p-5 sm:p-6 space-y-4">
+          <div class="flex items-center gap-2.5">
+            <span class="w-6 h-6 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 text-xs font-bold flex items-center justify-center">4</span>
+            <h2 class="text-base font-semibold text-white">Logo & Technical Options</h2>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+            <div>
+              <label class="block text-xs font-medium text-zinc-300 mb-1.5">Center Logo (Optional)</label>
+              <div class="flex items-center gap-2">
+                <label class="flex-1 cursor-pointer px-3.5 py-2 rounded-xl bg-zinc-950/80 hover:bg-zinc-900 border border-dashed border-white/20 text-xs text-zinc-300 text-center transition">
+                  <span id="logoFileName">Upload PNG / SVG / JPG</span>
+                  <input id="logoInput" type="file" accept="image/*" class="hidden" />
+                </label>
+                <button id="removeLogoBtn" type="button" class="hidden px-3 py-2 rounded-xl bg-rose-500/15 text-rose-300 border border-rose-500/30 text-xs hover:bg-rose-500/25 transition">
+                  Clear
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-zinc-300">Logo Size</span>
+                <span id="logoSizeVal" class="mono text-indigo-300">20%</span>
+              </div>
+              <input id="logoSize" type="range" min="10" max="30" value="20" class="w-full" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+            <div>
+              <label class="block text-xs font-medium text-zinc-300 mb-1.5">Error Correction Level</label>
+              <select id="ecLevel" class="w-full rounded-xl bg-zinc-950 border border-white/10 px-3 py-2 text-xs text-white outline-none focus:border-indigo-500">
+                <option value="L">L — Low (~7% recovery)</option>
+                <option value="M" selected>M — Medium (~15% recovery)</option>
+                <option value="Q">Q — Quartile (~25% recovery)</option>
+                <option value="H">H — High (~30% recovery, best for logos)</option>
+              </select>
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-zinc-300">Quiet Zone Margin</span>
+                <span id="marginVal" class="mono text-indigo-300">3 modules</span>
+              </div>
+              <input id="quietMargin" type="range" min="1" max="6" value="3" class="w-full" />
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- Right Column: Sticky Live Preview & Export -->
+      <div class="lg:col-span-5 lg:sticky lg:top-24 space-y-4">
+        <div class="glass-card rounded-2xl p-5 sm:p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-sm font-semibold text-white">Live Preview</h3>
+            <div class="flex items-center gap-2">
+              <span id="matrixBadge" class="text-[11px] mono px-2 py-0.5 rounded-md bg-white/5 border border-white/10 text-zinc-300">25 × 25</span>
+              <span id="ecBadge" class="text-[11px] mono px-2 py-0.5 rounded-md bg-indigo-500/15 border border-indigo-500/30 text-indigo-300">EC: M</span>
+            </div>
+          </div>
+
+          <!-- Canvas Container -->
+          <div class="checkerboard rounded-2xl p-6 flex items-center justify-center border border-white/10 aspect-square max-w-[360px] mx-auto shadow-inner">
+            <canvas id="qrCanvas" class="w-full h-full object-contain rounded-lg"></canvas>
+          </div>
+
+          <!-- Scannability Health Guard -->
+          <div id="scanAlert" class="mt-4 px-3.5 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-between text-xs">
+            <span id="scanAlertText" class="text-emerald-300 font-medium">High contrast • Ready to scan</span>
+            <span id="contrastRatioText" class="mono text-emerald-400">17.8:1</span>
+          </div>
+
+          <!-- Resolution & Download Actions -->
+          <div class="mt-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <label class="text-xs text-zinc-400">PNG Export Resolution</label>
+              <select id="exportRes" class="rounded-lg bg-zinc-950 border border-white/10 px-2.5 py-1.5 text-xs text-white outline-none">
+                <option value="512">512 × 512 px</option>
+                <option value="1024" selected>1024 × 1024 px</option>
+                <option value="2048">2048 × 2048 px (Print)</option>
+                <option value="4096">4096 × 4096 px (4K Ultra)</option>
+              </select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <button onclick="downloadPNG()" class="py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-lg shadow-indigo-600/25 transition">
+                Download PNG
+              </button>
+              <button onclick="downloadSVG()" class="py-2.5 px-4 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-white text-xs font-semibold transition">
+                Download SVG
+              </button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <button onclick="copyPNG()" id="copyPngBtn" class="py-2 px-3 rounded-xl bg-zinc-950/80 hover:bg-zinc-900 border border-white/10 text-zinc-300 text-xs font-medium transition">
+                Copy Image
+              </button>
+              <button onclick="copySVG()" id="copySvgBtn" class="py-2 px-3 rounded-xl bg-zinc-950/80 hover:bg-zinc-900 border border-white/10 text-zinc-300 text-xs font-medium transition">
+                Copy SVG Code
+              </button>
+            </div>
+          </div>
+
+          <!-- Encoded Payload Preview -->
+          <div class="mt-4 pt-3 border-t border-white/10">
+            <div class="text-[11px] text-zinc-400 mb-1">Encoded Payload</div>
+            <div id="payloadPreview" class="text-xs mono text-zinc-300 bg-zinc-950/80 px-3 py-2 rounded-lg border border-white/5 truncate">
+              https://example.com
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <script>
+    const state = {
+      tab: 'url',
+      moduleShape: 'squircle',
+      cornerFrame: 'squircle',
+      cornerEye: 'squircle',
+      roundness: 32,
+      spacing: 6,
+      fgColor: '#18181b',
+      gradColor: '#4338ca',
+      enableGradient: true,
+      gradAngle: 135,
+      bgColor: '#ffffff',
+      bgTransparent: false,
+      ecLevel: 'M',
+      quietMargin: 3,
+      logoImg: null,
+      logoDataUrl: null,
+      logoSize: 20
+    };
+
+    const presets = {
+      squircle: { name: 'Reference Squircle', moduleShape: 'squircle', cornerFrame: 'squircle', cornerEye: 'squircle', roundness: 32, spacing: 6 },
+      classic:  { name: 'Classic Sharp', moduleShape: 'square', cornerFrame: 'square', cornerEye: 'square', roundness: 0, spacing: 0 },
+      dots:     { name: 'Modern Dots', moduleShape: 'dots', cornerFrame: 'circle', cornerEye: 'circle', roundness: 50, spacing: 14 },
+      fluid:    { name: 'Fluid Organic', moduleShape: 'fluid', cornerFrame: 'leaf', cornerEye: 'circle', roundness: 42, spacing: 0 },
+      diamond:  { name: 'Geometric Diamond', moduleShape: 'diamond', cornerFrame: 'squircle', cornerEye: 'diamond', roundness: 18, spacing: 10 }
+    };
+
+    const $ = id => document.getElementById(id);
+
+    function getPayload() {
+      if (state.tab === 'url') {
+        return $('inputUrl').value.trim() || 'https://example.com';
+      }
+      if (state.tab === 'wifi') {
+        const ssid = $('wifiSsid').value.trim() || 'MyNetwork';
+        const pass = $('wifiPass').value;
+        const type = $('wifiType').value;
+        const hidden = $('wifiHidden').checked ? 'true' : 'false';
+        return `WIFI:T:${type};S:${ssid};P:${pass};H:${hidden};;`;
+      }
+      if (state.tab === 'vcard') {
+        const n = $('vcName').value.trim() || 'User Name';
+        const tel = $('vcPhone').value.trim();
+        const email = $('vcEmail').value.trim();
+        const org = $('vcOrg').value.trim();
+        const url = $('vcUrl').value.trim();
+        return `BEGIN:VCARD\nVERSION:3.0\nFN:${n}\nORG:${org}\nTEL:${tel}\nEMAIL:${email}\nURL:${url}\nEND:VCARD`;
+      }
+      if (state.tab === 'email') {
+        const to = $('emTo').value.trim() || 'hello@example.com';
+        const sub = encodeURIComponent($('emSub').value.trim());
+        const body = encodeURIComponent($('emBody').value.trim());
+        return `mailto:${to}?subject=${sub}&body=${body}`;
+      }
+      return 'https://example.com';
+    }
+
+    function isFinderZone(r, c, count) {
+      if (r < 7 && c < 7) return true;
+      if (r < 7 && c >= count - 7) return true;
+      if (r >= count - 7 && c < 7) return true;
+      return false;
+    }
+
+    function isLogoZone(r, c, count) {
+      if (!state.logoImg) return false;
+      const ratio = (state.logoSize / 100) + 0.05;
+      const span = Math.floor(count * ratio);
+      const start = Math.floor((count - span) / 2);
+      const end = start + span;
+      return r >= start && r < end && c >= start && c < end;
+    }
+
+    function drawSquircleRect(ctx, x, y, w, h, r) {
+      const radius = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.lineTo(x + w - radius, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+      ctx.lineTo(x + w, y + h - radius);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+      ctx.lineTo(x + radius, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+      ctx.lineTo(x, y + radius);
+      ctx.quadraticCurveTo(x, y, x + radius, y);
+      ctx.closePath();
+    }
+
+    function drawLeafRect(ctx, x, y, w, h) {
+      const r = w * 0.45;
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w, y);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x, y + h);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
+    function drawFinderPattern(ctx, ox, oy, cell) {
+      const outerSize = cell * 7;
+      const innerCut = cell * 5;
+      const eyeSize = cell * 3;
+
+      ctx.save();
+      // Outer Ring (even-odd cutout)
+      if (state.cornerFrame === 'circle') {
+        ctx.beginPath();
+        ctx.arc(ox + outerSize / 2, oy + outerSize / 2, outerSize / 2, 0, Math.PI * 2);
+        ctx.arc(ox + outerSize / 2, oy + outerSize / 2, innerCut / 2, 0, Math.PI * 2, true);
+        ctx.fill();
+      } else if (state.cornerFrame === 'leaf') {
+        drawLeafRect(ctx, ox, oy, outerSize, outerSize);
+        ctx.fill();
+        ctx.globalCompositeOperation = 'destination-out';
+        drawLeafRect(ctx, ox + cell, oy + cell, innerCut, innerCut);
+        ctx.fill();
+        ctx.globalCompositeOperation = 'source-over';
+      } else {
+        const rad = state.cornerFrame === 'squircle' ? cell * 1.9 : 0;
+        drawSquircleRect(ctx, ox, oy, outerSize, outerSize, rad);
+        ctx.fill();
+        ctx.globalCompositeOperation = 'destination-out';
+        drawSquircleRect(ctx, ox + cell, oy + cell, innerCut, innerCut, rad * 0.65);
+        ctx.fill();
+        ctx.globalCompositeOperation = 'source-over';
+      }
+
+      // Inner Eye
+      const ex = ox + cell * 2;
+      const ey = oy + cell * 2;
+      if (state.cornerEye === 'circle') {
+        ctx.beginPath();
+        ctx.arc(ex + eyeSize / 2, ey + eyeSize / 2, eyeSize / 2, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (state.cornerEye === 'diamond') {
+        ctx.beginPath();
+        ctx.moveTo(ex + eyeSize / 2, ey);
+        ctx.lineTo(ex + eyeSize, ey + eyeSize / 2);
+        ctx.lineTo(ex + eyeSize / 2, ey + eyeSize);
+        ctx.lineTo(ex, ey + eyeSize / 2);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        const erad = state.cornerEye === 'squircle' ? cell * 0.95 : 0;
+        drawSquircleRect(ctx, ex, ey, eyeSize, eyeSize, erad);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function renderQRToCanvas(canvas, pixelSize) {
+      const payload = getPayload();
+      const qr = qrcode(0, state.ecLevel);
+      qr.addData(payload);
+      qr.make();
+
+      const count = qr.getModuleCount();
+      const margin = state.quietMargin;
+      const totalModules = count + margin * 2;
+      const cell = pixelSize / totalModules;
+
+      canvas.width = pixelSize;
+      canvas.height = pixelSize;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, pixelSize, pixelSize);
+
+      // Foreground Fill (Solid or Linear Gradient)
+      let fillStyle = state.fgColor;
+      if (state.enableGradient) {
+        const rad = (state.gradAngle * Math.PI) / 180;
+        const cx = pixelSize / 2;
+        const cy = pixelSize / 2;
+        const len = pixelSize / 2;
+        const grad = ctx.createLinearGradient(
+          cx - Math.cos(rad) * len,
+          cy - Math.sin(rad) * len,
+          cx + Math.cos(rad) * len,
+          cy + Math.sin(rad) * len
+        );
+        grad.addColorStop(0, state.fgColor);
+        grad.addColorStop(1, state.gradColor);
+        fillStyle = grad;
+      }
+
+      // Draw Modules onto an offscreen layer so destination-out cutouts stay clean
+      const layer = document.createElement('canvas');
+      layer.width = pixelSize;
+      layer.height = pixelSize;
+      const lctx = layer.getContext('2d');
+      lctx.fillStyle = fillStyle;
+
+      const offset = margin * cell;
+      const gap = (state.spacing / 100) * cell * 0.5;
+      const mSize = cell - gap * 2;
+      const roundRadius = (state.roundness / 100) * mSize;
+
+      // 3 Finder Patterns
+      drawFinderPattern(lctx, offset, offset, cell);
+      drawFinderPattern(lctx, offset + (count - 7) * cell, offset, cell);
+      drawFinderPattern(lctx, offset, offset + (count - 7) * cell, cell);
+
+      // Data Modules
+      for (let r = 0; r < count; r++) {
+        for (let c = 0; c < count; c++) {
+          if (!qr.isDark(r, c)) continue;
+          if (isFinderZone(r, c, count)) continue;
+          if (isLogoZone(r, c, count)) continue;
+
+          const x = offset + c * cell + gap;
+          const y = offset + r * cell + gap;
+
+          if (state.moduleShape === 'dots') {
+            lctx.beginPath();
+            lctx.arc(x + mSize / 2, y + mSize / 2, mSize / 2, 0, Math.PI * 2);
+            lctx.fill();
+          } else if (state.moduleShape === 'diamond') {
+            lctx.beginPath();
+            lctx.moveTo(x + mSize / 2, y);
+            lctx.lineTo(x + mSize, y + mSize / 2);
+            lctx.lineTo(x + mSize / 2, y + mSize);
+            lctx.lineTo(x, y + mSize / 2);
+            lctx.closePath();
+            lctx.fill();
+          } else if (state.moduleShape === 'fluid') {
+            const top = r > 0 && qr.isDark(r - 1, c) && !isFinderZone(r - 1, c, count);
+            const bottom = r < count - 1 && qr.isDark(r + 1, c) && !isFinderZone(r + 1, c, count);
+            const left = c > 0 && qr.isDark(r, c - 1) && !isFinderZone(r, c - 1, count);
+            const right = c < count - 1 && qr.isDark(r, c + 1) && !isFinderZone(r, c + 1, count);
+            const fx = offset + c * cell;
+            const fy = offset + r * cell;
+            const fr = (state.roundness / 100) * cell;
+            lctx.beginPath();
+            lctx.roundRect(fx, fy, cell + 0.4, cell + 0.4, [
+              top || left ? 0 : fr,
+              top || right ? 0 : fr,
+              bottom || right ? 0 : fr,
+              bottom || left ? 0 : fr
+            ]);
+            lctx.fill();
+          } else {
+            const rad = state.moduleShape === 'squircle' ? roundRadius : 0;
+            drawSquircleRect(lctx, x, y, mSize, mSize, rad);
+            lctx.fill();
+          }
+        }
+      }
+
+      // Composite Background + QR Layer
+      if (!state.bgTransparent) {
+        ctx.fillStyle = state.bgColor;
+        ctx.fillRect(0, 0, pixelSize, pixelSize);
+      }
+      ctx.drawImage(layer, 0, 0);
+
+      // Draw Center Logo
+      if (state.logoImg) {
+        const logoPx = count * cell * (state.logoSize / 100);
+        const lx = (pixelSize - logoPx) / 2;
+        const ly = (pixelSize - logoPx) / 2;
+        ctx.save();
+        drawSquircleRect(ctx, lx, ly, logoPx, logoPx, logoPx * 0.22);
+        ctx.clip();
+        ctx.drawImage(state.logoImg, lx, ly, logoPx, logoPx);
+        ctx.restore();
+      }
+
+      return { count, payload };
+    }
+
+    function generateSVGString() {
+      const size = 1000;
+      const payload = getPayload();
+      const qr = qrcode(0, state.ecLevel);
+      qr.addData(payload);
+      qr.make();
+
+      const count = qr.getModuleCount();
+      const margin = state.quietMargin;
+      const cell = size / (count + margin * 2);
+      const offset = margin * cell;
+      const gap = (state.spacing / 100) * cell * 0.5;
+      const mSize = cell - gap * 2;
+      const rad = state.moduleShape === 'squircle' ? (state.roundness / 100) * mSize : 0;
+
+      const radAngle = (state.gradAngle * Math.PI) / 180;
+      const x1 = (50 - Math.cos(radAngle) * 50).toFixed(1);
+      const y1 = (50 - Math.sin(radAngle) * 50).toFixed(1);
+      const x2 = (50 + Math.cos(radAngle) * 50).toFixed(1);
+      const y2 = (50 + Math.sin(radAngle) * 50).toFixed(1);
+
+      let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">`;
+      svg += `<defs><linearGradient id="qrGrad" x1="${x1}%" y1="${y1}%" x2="${x2}%" y2="${y2}%">`;
+      svg += `<stop offset="0%" stop-color="${state.fgColor}"/>`;
+      svg += `<stop offset="100%" stop-color="${state.enableGradient ? state.gradColor : state.fgColor}"/>`;
+      svg += `</linearGradient></defs>`;
+
+      if (!state.bgTransparent) {
+        svg += `<rect width="${size}" height="${size}" fill="${state.bgColor}"/>`;
+      }
+
+      svg += `<g fill="url(#qrGrad)">`;
+
+      // Finder Patterns
+      const finders = [[0, 0], [count - 7, 0], [0, count - 7]];
+      finders.forEach(([fc, fr]) => {
+        const fx = offset + fc * cell;
+        const fy = offset + fr * cell;
+        const fRad = state.cornerFrame === 'circle' ? cell * 3.5 : (state.cornerFrame === 'squircle' ? cell * 1.9 : 0);
+        const iRad = state.cornerFrame === 'circle' ? cell * 2.5 : (state.cornerFrame === 'squircle' ? cell * 1.2 : 0);
+        svg += `<path fill-rule="evenodd" d="M${fx + fRad},${fy} H${fx + 7 * cell - fRad} Q${fx + 7 * cell},${fy} ${fx + 7 * cell},${fy + fRad} V${fy + 7 * cell - fRad} Q${fx + 7 * cell},${fy + 7 * cell} ${fx + 7 * cell - fRad},${fy + 7 * cell} H${fx + fRad} Q${fx},${fy + 7 * cell} ${fx},${fy + 7 * cell - fRad} V${fy + fRad} Q${fx},${fy} ${fx + fRad},${fy} Z `;
+        const ix = fx + cell, iy = fy + cell, iw = 5 * cell;
+        svg += `M${ix + iRad},${iy} H${ix + iw - iRad} Q${ix + iw},${iy} ${ix + iw},${iy + iRad} V${iy + iw - iRad} Q${ix + iw},${iy + iw} ${ix + iw - iRad},${iy + iw} H${ix + iRad} Q${ix},${iy + iw} ${ix},${iy + iw - iRad} V${iy + iRad} Q${ix},${iy} ${ix + iRad},${iy} Z"/>`;
+
+        const ex = fx + 2 * cell, ey = fy + 2 * cell, ew = 3 * cell;
+        const eRad = state.cornerEye === 'circle' ? ew / 2 : (state.cornerEye === 'squircle' ? cell * 0.95 : 0);
+        svg += `<rect x="${ex}" y="${ey}" width="${ew}" height="${ew}" rx="${eRad}" ry="${eRad}"/>`;
+      });
+
+      // Data Modules
+      for (let r = 0; r < count; r++) {
+        for (let c = 0; c < count; c++) {
+          if (!qr.isDark(r, c) || isFinderZone(r, c, count) || isLogoZone(r, c, count)) continue;
+          const x = (offset + c * cell + gap).toFixed(2);
+          const y = (offset + r * cell + gap).toFixed(2);
+          if (state.moduleShape === 'dots') {
+            svg += `<circle cx="${(parseFloat(x) + mSize / 2).toFixed(2)}" cy="${(parseFloat(y) + mSize / 2).toFixed(2)}" r="${(mSize / 2).toFixed(2)}"/>`;
+          } else if (state.moduleShape === 'diamond') {
+            const mx = parseFloat(x), my = parseFloat(y);
+            svg += `<polygon points="${mx + mSize / 2},${my} ${mx + mSize},${my + mSize / 2} ${mx + mSize / 2},${my + mSize} ${mx},${my + mSize / 2}"/>`;
+          } else {
+            svg += `<rect x="${x}" y="${y}" width="${mSize.toFixed(2)}" height="${mSize.toFixed(2)}" rx="${rad.toFixed(2)}"/>`;
+          }
+        }
+      }
+      svg += `</g>`;
+
+      if (state.logoDataUrl) {
+        const logoPx = count * cell * (state.logoSize / 100);
+        const lx = (size - logoPx) / 2;
+        svg += `<image href="${state.logoDataUrl}" x="${lx}" y="${lx}" width="${logoPx}" height="${logoPx}"/>`;
+      }
+
+      svg += `</svg>`;
+      return svg;
+    }
+
+    function getLuminance(hex) {
+      const rgb = hex.replace('#', '').match(/.{2}/g).map(x => {
+        const v = parseInt(x, 16) / 255;
+        return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+      });
+      return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+    }
+
+    function updateScannabilityGuard() {
+      const alertBox = $('scanAlert');
+      const alertText = $('scanAlertText');
+      const ratioText = $('contrastRatioText');
+      const mobileBadge = $('mobileScanBadge');
+
+      if (state.bgTransparent) {
+        alertBox.className = 'mt-4 px-3.5 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between text-xs';
+        alertText.className = 'text-amber-300 font-medium';
+        alertText.textContent = 'Transparent BG • Ensure light surface when printing';
+        ratioText.textContent = 'ALPHA';
+        mobileBadge.textContent = 'Transparent BG';
+        mobileBadge.className = 'text-xs font-medium text-amber-400';
+        return;
+      }
+
+      const l1 = getLuminance(state.fgColor);
+      const l2 = getLuminance(state.bgColor);
+      const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+      ratioText.textContent = `${ratio.toFixed(1)}:1`;
+
+      if (ratio < 3.2) {
+        alertBox.className = 'mt-4 px-3.5 py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/35 flex items-center justify-between text-xs';
+        alertText.className = 'text-rose-300 font-medium';
+        alertText.textContent = 'Low contrast • May fail to scan on cameras';
+        ratioText.className = 'mono text-rose-400';
+        mobileBadge.textContent = 'Low Contrast Warning';
+        mobileBadge.className = 'text-xs font-medium text-rose-400';
+      } else {
+        alertBox.className = 'mt-4 px-3.5 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-between text-xs';
+        alertText.className = 'text-emerald-300 font-medium';
+        alertText.textContent = 'High contrast • Ready to scan';
+        ratioText.className = 'mono text-emerald-400';
+        mobileBadge.textContent = 'Scannable • High Contrast';
+        mobileBadge.className = 'text-xs font-medium text-emerald-400';
+      }
+    }
+
+    function updateAll() {
+      const canvas = $('qrCanvas');
+      const { count, payload } = renderQRToCanvas(canvas, 720);
+
+      $('charCount').textContent = `${payload.length} chars`;
+      $('matrixBadge').textContent = `${count} × ${count}`;
+      $('ecBadge').textContent = `EC: ${state.ecLevel}`;
+      $('mobileMatrixInfo').textContent = `${count} × ${count} • EC: ${state.ecLevel}`;
+      $('payloadPreview').textContent = payload.replace(/\n/g, ' • ');
+      $('mobileMiniPreview').src = canvas.toDataURL('image/png');
+
+      updateScannabilityGuard();
+    }
+
+    // Export Actions
+    function downloadPNG() {
+      const res = parseInt($('exportRes').value, 10);
+      const offscreen = document.createElement('canvas');
+      renderQRToCanvas(offscreen, res);
+      const link = document.createElement('a');
+      link.download = `SquircleQR-${res}px.png`;
+      link.href = offscreen.toDataURL('image/png');
+      link.click();
+    }
+
+    function downloadSVG() {
+      const svgStr = generateSVGString();
+      const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.download = 'SquircleQR.svg';
+      link.href = url;
+      link.click();
+      URL.revokeObjectURL(url);
+    }
+
+    async function copyPNG() {
+      const btn = $('copyPngBtn');
+      const offscreen = document.createElement('canvas');
+      renderQRToCanvas(offscreen, 1024);
+      offscreen.toBlob(async blob => {
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+          btn.textContent = 'Copied PNG!';
+          setTimeout(() => btn.textContent = 'Copy Image', 1600);
+        } catch {
+          btn.textContent = 'Use Download';
+          setTimeout(() => btn.textContent = 'Copy Image', 1600);
+        }
+      });
+    }
+
+    async function copySVG() {
+      const btn = $('copySvgBtn');
+      await navigator.clipboard.writeText(generateSVGString());
+      btn.textContent = 'Copied SVG!';
+      setTimeout(() => btn.textContent = 'Copy SVG Code', 1600);
+    }
+
+    // Event Wiring
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          b.classList.remove('bg-indigo-600', 'text-white');
+          b.classList.add('text-zinc-400');
+        });
+        btn.classList.add('bg-indigo-600', 'text-white');
+        btn.classList.remove('text-zinc-400');
+        state.tab = btn.dataset.tab;
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+        $(`panel-${state.tab}`).classList.remove('hidden');
+        updateAll();
+      });
+    });
+
+    function setQuickSample(val) {
+      $('inputUrl').value = val;
+      updateAll();
+    }
+
+    function applyPalette(fg, grad, bg) {
+      state.fgColor = fg;
+      state.gradColor = grad;
+      state.bgColor = bg;
+      state.bgTransparent = false;
+      $('fgColor').value = fg;
+      $('gradColor').value = grad;
+      $('bgColor').value = bg;
+      $('bgTransparent').checked = false;
+      $('fgHex').textContent = fg.toUpperCase();
+      $('gradHex').textContent = grad.toUpperCase();
+      updateAll();
+    }
+
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const p = presets[btn.dataset.preset];
+        Object.assign(state, p);
+        $('activePresetLabel').textContent = p.name;
+        $('moduleShape').value = p.moduleShape;
+        $('cornerFrame').value = p.cornerFrame;
+        $('cornerEye').value = p.cornerEye;
+        $('moduleRoundness').value = p.roundness;
+        $('moduleSpacing').value = p.spacing;
+        $('roundnessVal').textContent = `${p.roundness}%`;
+        $('spacingVal').textContent = `${p.spacing}%`;
+
+        document.querySelectorAll('.preset-btn').forEach(b => {
+          b.className = 'preset-btn px-3 py-2 rounded-xl text-xs font-medium bg-zinc-950/70 border border-white/10 text-zinc-300 hover:border-white/25 transition';
+        });
+        btn.className = 'preset-btn px-3 py-2 rounded-xl text-xs font-medium bg-indigo-600/25 border border-indigo-500 text-indigo-200 transition';
+        updateAll();
+      });
+    });
+
+    ['inputUrl', 'wifiSsid', 'wifiPass', 'wifiType', 'wifiHidden', 'vcName', 'vcPhone', 'vcEmail', 'vcOrg', 'vcUrl', 'emTo', 'emSub', 'emBody']
+      .forEach(id => $(id).addEventListener('input', updateAll));
+
+    $('moduleShape').addEventListener('change', e => { state.moduleShape = e.target.value; updateAll(); });
+    $('cornerFrame').addEventListener('change', e => { state.cornerFrame = e.target.value; updateAll(); });
+    $('cornerEye').addEventListener('change', e => { state.cornerEye = e.target.value; updateAll(); });
+
+    $('moduleRoundness').addEventListener('input', e => {
+      state.roundness = parseInt(e.target.value, 10);
+      $('roundnessVal').textContent = `${state.roundness}%`;
+      updateAll();
+    });
+
+    $('moduleSpacing').addEventListener('input', e => {
+      state.spacing = parseInt(e.target.value, 10);
+      $('spacingVal').textContent = `${state.spacing}%`;
+      updateAll();
+    });
+
+    $('enableGradient').addEventListener('change', e => {
+      state.enableGradient = e.target.checked;
+      $('gradEndBox').style.opacity = state.enableGradient ? '1' : '0.45';
+      $('gradAngleBox').style.opacity = state.enableGradient ? '1' : '0.45';
+      updateAll();
+    });
+
+    $('fgColor').addEventListener('input', e => {
+      state.fgColor = e.target.value;
+      $('fgHex').textContent = state.fgColor.toUpperCase();
+      updateAll();
+    });
+
+    $('gradColor').addEventListener('input', e => {
+      state.gradColor = e.target.value;
+      $('gradHex').textContent = state.gradColor.toUpperCase();
+      updateAll();
+    });
+
+    $('bgColor').addEventListener('input', e => {
+      state.bgColor = e.target.value;
+      updateAll();
+    });
+
+    $('bgTransparent').addEventListener('change', e => {
+      state.bgTransparent = e.target.checked;
+      updateAll();
+    });
+
+    $('gradAngle').addEventListener('input', e => {
+      state.gradAngle = parseInt(e.target.value, 10);
+      $('angleVal').textContent = `${state.gradAngle}°`;
+      updateAll();
+    });
+
+    $('logoInput').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          state.logoImg = img;
+          state.logoDataUrl = ev.target.result;
+          $('logoFileName').textContent = file.name.slice(0, 22);
+          $('removeLogoBtn').classList.remove('hidden');
+          // Auto-upgrade Error Correction to H for reliable logo scanning
+          state.ecLevel = 'H';
+          $('ecLevel').value = 'H';
+          updateAll();
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    $('removeLogoBtn').addEventListener('click', () => {
+      state.logoImg = null;
+      state.logoDataUrl = null;
+      $('logoInput').value = '';
+      $('logoFileName').textContent = 'Upload PNG / SVG / JPG';
+      $('removeLogoBtn').classList.add('hidden');
+      updateAll();
+    });
+
+    $('logoSize').addEventListener('input', e => {
+      state.logoSize = parseInt(e.target.value, 10);
+      $('logoSizeVal').textContent = `${state.logoSize}%`;
+      updateAll();
+    });
+
+    $('ecLevel').addEventListener('change', e => {
+      state.ecLevel = e.target.value;
+      updateAll();
+    });
+
+    $('quietMargin').addEventListener('input', e => {
+      state.quietMargin = parseInt(e.target.value, 10);
+      $('marginVal').textContent = `${state.quietMargin} modules`;
+      updateAll();
+    });
+
+    $('savePresetBtn').addEventListener('click', () => {
+      const saved = { ...state, logoImg: null, logoDataUrl: null };
+      localStorage.setItem('squircleqr_custom_style', JSON.stringify(saved));
+      $('savePresetBtn').textContent = 'Saved!';
+      setTimeout(() => $('savePresetBtn').textContent = 'Save Style', 1500);
+    });
+
+    $('resetBtn').addEventListener('click', () => {
+      localStorage.removeItem('squircleqr_custom_style');
+      location.reload();
+    });
+
+    // Load Saved Style if available
+    window.addEventListener('DOMContentLoaded', () => {
+      const raw = localStorage.getItem('squircleqr_custom_style');
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          Object.assign(state, parsed);
+          $('moduleShape').value = state.moduleShape;
+          $('cornerFrame').value = state.cornerFrame;
+          $('cornerEye').value = state.cornerEye;
+          $('moduleRoundness').value = state.roundness;
+          $('moduleSpacing').value = state.spacing;
+          $('roundnessVal').textContent = `${state.roundness}%`;
+          $('spacingVal').textContent = `${state.spacing}%`;
+          $('fgColor').value = state.fgColor;
+          $('gradColor').value = state.gradColor;
+          $('bgColor').value = state.bgColor;
+          $('fgHex').textContent = state.fgColor.toUpperCase();
+          $('gradHex').textContent = state.gradColor.toUpperCase();
+          $('enableGradient').checked = state.enableGradient;
+          $('gradAngle').value = state.gradAngle;
+          $('angleVal').textContent = `${state.gradAngle}°`;
+          $('ecLevel').value = state.ecLevel;
+          $('quietMargin').value = state.quietMargin;
+          $('marginVal').textContent = `${state.quietMargin} modules`;
+        } catch {}
+      }
+      updateAll();
+    });
+  </script>
+</body>
+</html>
